@@ -1,2 +1,0 @@
-USE zoo;
-ALTER TABLE `TICKET` ADD COLUMN visit_date DATE NULL;

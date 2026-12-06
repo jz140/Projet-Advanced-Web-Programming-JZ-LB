@@ -1,26 +1,36 @@
 const express = require('express')
-const entityController = require('../controllers/entityController')
-const { createBooking } = require('../controllers/bookingController')
-const { checkDatabase } = require('../controllers/healthController')
+const animalController = require('../controllers/animalController')
+const zoneController = require('../controllers/zoneController')
+const foodController = require('../controllers/foodController')
+const purchaseController = require('../controllers/purchaseController')
+const healthRepository = require('../utils/healthRepository')
 
 const router = express.Router()
 
 // Une route associe une URL + une méthode HTTP au contrôleur correspondant.
-router.get('/health', checkDatabase)
+router.get('/health', async (req, res, next) => {
+  try { res.json(await healthRepository.checkConnection()) } catch (error) { next(error) }
+})
 
-// Les quatre ressources modifiables partagent les mêmes routes CRUD.
-Object.keys(entityController.entities).forEach(entity => {
-  router.get(`/${entity}`, entityController.list(entity))
-  router.get(`/${entity}/:id`, entityController.getOne(entity))
-  router.post(`/${entity}`, entityController.create(entity))
-  router.put(`/${entity}/:id`, entityController.update(entity))
-  router.delete(`/${entity}/:id`, entityController.remove(entity))
+// Every resource has its own controller, with the same CRUD endpoints.
+const resources = [
+  ['animals', animalController],
+  ['zones', zoneController],
+  ['foods', foodController],
+  ['purchases', purchaseController]
+]
+resources.forEach(([path, controller]) => {
+  router.get(`/${path}`, controller.list)
+  router.get(`/${path}/:id`, controller.getOne)
+  router.post(`/${path}`, controller.create)
+  router.put(`/${path}/:id`, controller.update)
+  router.delete(`/${path}/:id`, controller.remove)
 })
 
 // Données liées en lecture seule et réservation de billets.
-router.get('/users', entityController.listUsers)
-router.get('/eats', entityController.listEats)
-router.post('/bookings', createBooking)
+router.get('/users', foodController.listUsers)
+router.get('/eats', animalController.listEats)
+router.post('/bookings', purchaseController.createBooking)
 
 router.use((req, res) => res.status(404).json({ error: 'API route not found' }))
 

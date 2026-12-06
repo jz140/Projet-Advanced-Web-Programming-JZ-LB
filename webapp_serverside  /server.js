@@ -1,10 +1,10 @@
-// 1. Load .env before importing the database connection.
+// Load environment settings before configuring the server.
 require('dotenv').config()
 
 const express = require('express')
 const cors = require('cors')
-const db = require('./db')
 const apiRoutes = require('./routes/apiRoutes')
+const healthRepository = require('./utils/healthRepository')
 
 const app = express()
 const port = Number(process.env.PORT || 3000)
@@ -23,17 +23,17 @@ app.use('/api', apiRoutes)
 app.use((error, req, res, next) => {
   console.error('API request failed:', error.code || error.message)
   res.status(error.status || 500).json({
-    error: error.status ? error.message : 'Server or database error'
+    error: error.status ? error.message : 'Server error'
   })
 })
 
-// Start the HTTP server and report whether MySQL is reachable.
-app.listen(port, async () => {
-  console.log(`HappyZoo API listening on http://localhost:${port}`)
-  try {
-    await db.query('SELECT 1')
-    console.log(`Connected to MySQL database: ${process.env.DB_NAME || 'zoo'}`)
-  } catch (error) {
-    console.error('MySQL connection failed:', error.code || error.message)
-  }
+// Confirm that MySQL is available before accepting API requests.
+healthRepository.checkConnection().then(() => {
+  app.listen(port, () => {
+    console.log(`HappyZoo API listening on http://localhost:${port}`)
+    console.log('Connected to MySQL.')
+  })
+}).catch(error => {
+  console.error('Could not connect to MySQL:', error.code || error.message)
+  process.exitCode = 1
 })

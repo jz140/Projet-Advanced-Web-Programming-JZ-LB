@@ -1,4 +1,3 @@
-// Une seule connexion MySQL partagée par les contrôleurs.
 const mysql = require('mysql2/promise')
 
 const db = mysql.createPool({
