@@ -96,4 +96,43 @@ async function getEats() {
   return relations
 }
 
-module.exports = { getAll, getById, add, update, remove, zoneExists, getEats }
+async function getStatistics() {
+  const [summaryResult, zoneResult, speciesResult] = await Promise.all([
+    db.execute(
+      `SELECT COUNT(*) AS total_animals,
+              COUNT(DISTINCT id_zone) AS occupied_zones,
+              ROUND(AVG(weight_animal), 2) AS average_weight,
+              ROUND(AVG(height_animal), 2) AS average_height,
+              COALESCE(SUM(weight_animal IS NULL), 0) AS animals_without_weight,
+              COALESCE(SUM(height_animal IS NULL), 0) AS animals_without_height
+       FROM ANIMAL`
+    ),
+    db.execute(
+      `SELECT z.id_zone, z.name_zone,
+              COUNT(a.id_animal) AS animal_count,
+              ROUND(AVG(a.weight_animal), 2) AS average_weight,
+              ROUND(AVG(a.height_animal), 2) AS average_height
+       FROM ZONE AS z
+       LEFT JOIN ANIMAL AS a ON a.id_zone = z.id_zone
+       GROUP BY z.id_zone, z.name_zone
+       ORDER BY z.name_zone`
+    ),
+    db.execute(
+      `SELECT species_animal,
+              COUNT(*) AS animal_count,
+              ROUND(AVG(weight_animal), 2) AS average_weight,
+              ROUND(AVG(height_animal), 2) AS average_height
+       FROM ANIMAL
+       GROUP BY species_animal
+       ORDER BY animal_count DESC, species_animal`
+    )
+  ])
+
+  return {
+    summary: summaryResult[0][0],
+    zones: zoneResult[0],
+    species: speciesResult[0]
+  }
+}
+
+module.exports = { getAll, getById, add, update, remove, zoneExists, getEats, getStatistics }

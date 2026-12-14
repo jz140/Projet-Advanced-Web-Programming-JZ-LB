@@ -56,12 +56,16 @@ CREATE TABLE ANIMAL (
 CREATE TABLE TICKET (
     id_ticket INT AUTO_INCREMENT PRIMARY KEY,
     payement_date DATETIME NOT NULL,
+    visit_date DATE NULL,
+    booking_reference VARCHAR(30) NULL,
     quantity_ticket INT NOT NULL,
     total_amount DECIMAL(10, 2) NOT NULL,
     payement_method VARCHAR(50),
     ticket_type VARCHAR(50),
     id_user INT NOT NULL,
-    CONSTRAINT fk_ticket_user FOREIGN KEY (id_user) REFERENCES USER(id_user) ON DELETE CASCADE ON UPDATE CASCADE
+    CONSTRAINT fk_ticket_user FOREIGN KEY (id_user) REFERENCES USER(id_user) ON DELETE CASCADE ON UPDATE CASCADE,
+    INDEX idx_ticket_user_date (id_user, payement_date),
+    INDEX idx_ticket_booking_reference (booking_reference)
 );
 
 CREATE TABLE EAT (
@@ -197,4 +201,4 @@ INSERT INTO TICKET (id_ticket, payement_date, quantity_ticket, total_amount, pay
 (2, '2026-09-02 11:30:00', 1, 15.00, 'Cash', 'Child Pass', 10),
 (3, '2026-09-05 09:45:00', 4, 90.00, 'Credit Card', 'Family Pass', 10),
 (4, '2026-09-08 14:00:00', 2, 60.00, 'Cash', 'Adult Pass Pass', 10),
-(5, '2026-09-10 16:20:00', 1, 25.00, 'Credit Card', 'Adult Pass', 10);BLABLA 
+(5, '2026-09-10 16:20:00', 1, 25.00, 'Credit Card', 'Adult Pass', 10);

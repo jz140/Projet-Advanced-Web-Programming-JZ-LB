@@ -5,19 +5,36 @@ const express = require('express')
 const cors = require('cors')
 const apiRoutes = require('./routes/apiRoutes')
 const healthRepository = require('./utils/healthRepository')
+const { attachUser } = require('./middlewares/auth')
 
 const app = express()
 const port = Number(process.env.PORT || 3000)
 
 // Middleware: accept Vue requests and parse JSON request bodies.
-const allowedOrigins = process.env.CLIENT_ORIGIN
-  ? process.env.CLIENT_ORIGIN.split(',')
-  : true
-app.use(cors({ origin: allowedOrigins }))
+const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:8080,http://127.0.0.1:8080')
+  .split(',').map(origin => origin.trim()).filter(Boolean)
+app.use(cors({
+  origin(origin, callback) {
+    let localDevelopmentOrigin = false
+    if (origin && process.env.NODE_ENV !== 'production') {
+      try {
+        const parsedOrigin = new URL(origin)
+        localDevelopmentOrigin = parsedOrigin.protocol === 'http:' &&
+          ['localhost', '127.0.0.1'].includes(parsedOrigin.hostname)
+      } catch (error) {
+        localDevelopmentOrigin = false
+      }
+    }
+    if (!origin || allowedOrigins.includes(origin) || localDevelopmentOrigin) return callback(null, true)
+    console.warn('Blocked CORS origin:', origin)
+    callback(new Error('Client origin is not allowed by CORS.'))
+  },
+  credentials: true
+}))
 app.use(express.json())
 
 // All API URLs are declared in routes/apiRoutes.js.
-app.use('/api', apiRoutes)
+app.use('/api', attachUser, apiRoutes)
 
 // Convert unexpected errors into a simple JSON response.
 app.use((error, req, res, next) => {

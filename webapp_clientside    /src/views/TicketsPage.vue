@@ -1,6 +1,7 @@
 <script>
 import { getTicketTypes, cleanType } from '@/utils/ticketTypes'
 import { api } from '@/services/api'
+import { authState } from '@/services/auth'
 import PageHeader from '@/components/PageHeader.vue'
 import TicketStub from '@/components/TicketStub.vue'
 import ConfirmationDialog from '@/components/ConfirmationDialog.vue'
@@ -13,7 +14,7 @@ export default {
   components: { PageHeader, TicketStub, ConfirmationDialog },
 
   data() {
-    const tickets = getTicketTypes()
+    const tickets = []
 
     const qty = {}
     tickets.forEach(t => { qty[t.id] = 0 })
@@ -29,13 +30,18 @@ export default {
       loadingHistory: true,
       bookingError: '',
       bookingInProgress: false,
-      bookingConfirmOpen: false
+      bookingConfirmOpen: false,
+      ticketLoading: true,
+      confirmedLines: [],
+      confirmedDate: '',
+      confirmedTotal: 0
     }
   },
 
-  created() { this.loadHistory() },
+  created() { this.loadPageData() },
 
   computed: {
+    currentUser() { return authState.user },
     lines() {
       return this.tickets
         .filter(t => this.qty[t.id] > 0)
@@ -60,19 +66,73 @@ export default {
     }
   },
 
+  watch: {
+    qty: { deep: true, handler() { this.saveCart() } },
+    date() { this.saveCart() }
+  },
+
   methods: {
     cleanType,
 
+    async loadPageData() {
+      this.ticketLoading = true
+      const savedCart = this.readCart()
+      try {
+        const catalog = await api.getTicketPrices()
+        this.tickets = getTicketTypes(catalog)
+        const quantities = {}
+        this.tickets.forEach(ticket => { quantities[ticket.id] = 0 })
+        this.qty = quantities
+        this.restoreCart(savedCart)
+        await this.loadHistory()
+      } catch (error) {
+        this.bookingError = error.message
+      } finally {
+        this.ticketLoading = false
+      }
+    },
+
+    readCart() {
+      try {
+        return JSON.parse(localStorage.getItem('happyzoo_ticket_cart') || '{}')
+      } catch (error) {
+        localStorage.removeItem('happyzoo_ticket_cart')
+        return {}
+      }
+    },
+
+    restoreCart(saved = {}) {
+      const savedQty = saved.qty || {}
+      const restored = {}
+      this.tickets.forEach(ticket => {
+        restored[ticket.id] = Math.min(MAX_QTY, Math.max(0, Number(savedQty[ticket.id]) || 0))
+      })
+      this.qty = restored
+      if (typeof saved.date === 'string' && saved.date >= this.today) this.date = saved.date
+    },
+
+    saveCart() {
+      if (typeof localStorage === 'undefined' || this.booked) return
+      localStorage.setItem('happyzoo_ticket_cart', JSON.stringify({ date: this.date, qty: this.qty }))
+    },
+
+    clearCart() {
+      localStorage.removeItem('happyzoo_ticket_cart')
+      const empty = {}
+      this.tickets.forEach(ticket => { empty[ticket.id] = 0 })
+      this.qty = empty
+    },
+
     async loadHistory() {
-      try { this.purchases = await api.getAll('purchases') }
+      if (!authState.user) {
+        this.purchases = []
+        this.loadingHistory = false
+        return
+      }
+      try { this.purchases = await api.getMyPurchases() }
       catch (error) { this.bookingError = error.message }
       finally {
         this.loadingHistory = false
-        if (this.purchases.length) {
-          const currentQty = this.qty
-          this.tickets = getTicketTypes(this.purchases)
-          this.tickets.forEach(ticket => { if (!(ticket.id in currentQty)) currentQty[ticket.id] = 0 })
-        }
       }
     },
 
@@ -81,21 +141,43 @@ export default {
     },
 
     askToBook() {
+      if (!authState.user) {
+        this.$router.push({ name: 'Login', query: { redirect: '/tickets' } })
+        return
+      }
       if (this.canBook) this.bookingConfirmOpen = true
     },
 
     async book() {
       if (!this.canBook || this.bookingInProgress) return
+      if (!authState.user) {
+        this.$router.push({ name: 'Login', query: { redirect: '/tickets' } })
+        return
+      }
+      const purchasedLines = this.lines.map(line => ({ ...line }))
+      const visitDate = this.date
       this.bookingInProgress = true
       this.bookingError = ''
       try {
         const result = await api.book({
-          date: this.date,
-          lines: this.lines.map(line => ({ ticket_type: line.type, quantity_ticket: line.qty, total_amount: line.total }))
+          date: visitDate,
+          lines: purchasedLines.map(line => ({ ticket_type: line.type, quantity_ticket: line.qty }))
         })
         this.reference = result.reference
+        this.confirmedLines = result.lines.map(line => {
+          const ticket = this.tickets.find(item => item.type === line.ticket_type)
+          return {
+            id: ticket ? ticket.id : line.ticket_type,
+            label: ticket ? ticket.name : cleanType(line.ticket_type),
+            qty: line.quantity_ticket,
+            total: Number(line.total_amount)
+          }
+        })
+        this.confirmedDate = result.visit_date
+        this.confirmedTotal = Number(result.total_amount)
         this.booked = true
         this.bookingConfirmOpen = false
+        this.clearCart()
         await this.loadHistory()
       } catch (error) {
         this.bookingConfirmOpen = false
@@ -105,7 +187,7 @@ export default {
     },
 
     reset() {
-      Object.keys(this.qty).forEach(k => { this.qty[k] = 0 })
+      this.clearCart()
       this.booked = false
     },
 
@@ -146,8 +228,9 @@ export default {
         </section>
 
         <section class="block">
-          <h2>2. Choose your tickets</h2>
-          <div class="stubs">
+          <h2>2. Add tickets to your cart</h2>
+          <p v-if="ticketLoading" class="hint">Loading ticket prices…</p>
+          <div v-else class="stubs">
             <TicketStub v-for="ticket in tickets" :key="ticket.id" :ticket="ticket">
               <div class="stepper">
                 <button
@@ -170,12 +253,13 @@ export default {
         <!-- Historique : chargé depuis l'API -->
         <section class="block">
           <h2>Recent purchases</h2>
-          <p v-if="loadingHistory || bookingError" class="hint">{{ bookingError || 'Loading purchases…' }}</p>
+          <p v-if="!currentUser" class="hint">Sign in to see your purchase history. <router-link to="/login">Sign in</router-link></p>
+          <p v-else-if="loadingHistory || bookingError" class="hint">{{ bookingError || 'Loading purchases…' }}</p>
           <ul class="history">
             <li v-for="p in history" :key="p.id_ticket" class="history-row">
               <div class="history-main">
                 <strong>{{ p.quantity_ticket }} × {{ cleanType(p.ticket_type) }}</strong>
-                <small>{{ formatPurchaseDate(p.payement_date) }} · {{ p.payement_method }}</small>
+                <small>{{ formatPurchaseDate(p.payement_date) }} · Visit {{ p.visit_date || '—' }} · {{ p.payement_method }}</small>
               </div>
               <span class="history-amount">{{ p.total_amount }}€</span>
             </li>
@@ -188,10 +272,11 @@ export default {
       <aside class="summary">
 
         <template v-if="!booked">
-          <h2>Your visit</h2>
+          <h2>Your cart</h2>
 
+          <p v-if="ticketLoading" class="hint">Loading ticket prices…</p>
           <p v-if="!lines.length" class="hint">
-            Add at least one ticket to start your booking.
+            Add at least one ticket to your cart to continue.
           </p>
 
           <ul v-else class="lines">
@@ -210,18 +295,18 @@ export default {
 
           <p v-if="bookingError" class="hint error">{{ bookingError }}</p>
           <button type="button" class="btn btn-orange full" :disabled="!canBook || bookingInProgress" @click="askToBook">
-            {{ bookingInProgress ? 'Booking…' : 'Book now' }}
+            {{ bookingInProgress ? 'Booking…' : (currentUser ? 'Continue to confirmation' : 'Sign in to checkout') }}
           </button>
         </template>
 
         <!-- Confirmation -->
         <template v-else>
-          <h2>Booking ready</h2>
+          <h2>Purchase confirmed</h2>
           <p class="when">Reference <strong>{{ reference }}</strong></p>
-          <p class="when">{{ formatDate(date) }}</p>
+          <p class="when">{{ formatDate(confirmedDate) }}</p>
 
           <ul class="lines">
-            <li v-for="line in lines" :key="line.id">
+            <li v-for="line in confirmedLines" :key="line.id">
               <span>{{ line.qty }} × {{ line.label }}</span>
               <strong>{{ line.total }}€</strong>
             </li>
@@ -229,7 +314,7 @@ export default {
 
           <div class="total">
             <span>Total</span>
-            <strong>{{ total }}€</strong>
+            <strong>{{ confirmedTotal }}€</strong>
           </div>
 
           <button type="button" class="btn btn-outline full" @click="reset">New booking</button>

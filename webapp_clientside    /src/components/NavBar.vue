@@ -6,6 +6,7 @@
       <nav class="links" aria-label="Main navigation">
         <router-link to="/" class="nav-link">Home</router-link>
         <router-link to="/map" class="nav-link map-nav-link">Zoo Map <span aria-hidden="true">✦</span></router-link>
+        <router-link to="/animal-statistics" class="nav-link">Animal Stats</router-link>
 
         <!-- Menu déroulant "Data" : s'ouvre au survol, un clic sur un choix change de page -->
         <div
@@ -53,7 +54,7 @@
                   </span>
                 </router-link>
               </li>
-              <li>
+              <li v-if="isStaff">
                 <router-link to="/purchases" class="dropdown-item">
                   <span class="item-text">
                     <strong>Purchases</strong>
@@ -69,7 +70,9 @@
       </nav>
 
       <div class="actions">
-        <a href="#" class="btn btn-outline btn-sm" @click.prevent>My Account</a>
+        <router-link v-if="authState.user" to="/account" class="btn btn-outline btn-sm">My Account</router-link>
+        <router-link v-else to="/login" class="btn btn-outline btn-sm">Sign in</router-link>
+        <button v-if="authState.user" type="button" class="btn btn-outline btn-sm" @click="signOut">Sign out</button>
         <router-link to="/tickets" class="btn btn-orange btn-sm">Book Now</router-link>
       </div>
     </div>
@@ -78,12 +81,14 @@
 
 <script>
 import { api } from '@/services/api'
+import { authState, logout, restoreSession } from '@/services/auth'
 
 export default {
   name: 'NavBar',
 
   data() {
     return {
+      authState,
       open: false,
       closeTimer: null,
       lastPointer: '',
@@ -91,7 +96,7 @@ export default {
     }
   },
 
-  created() { this.loadCounts() },
+  created() { this.initialize() },
 
   computed: {
     animalCount() {
@@ -106,9 +111,12 @@ export default {
     purchaseCount() {
       return this.counts.purchases
     },
+    isStaff() {
+      return Boolean(this.authState.user && this.authState.user.function_user !== 'Visitor')
+    },
     // "Data" est surligné sur /animals, /zones, /foods, /purchases et leurs sous-pages
     dataActive() {
-      return ['/animals', '/zones', '/foods', '/purchases'].some(p => this.$route.path.startsWith(p))
+      return ['/animals', '/zones', '/foods', '/purchases', '/animal-statistics'].some(p => this.$route.path.startsWith(p))
     }
   },
 
@@ -116,7 +124,8 @@ export default {
     // On referme le menu à chaque changement de page
     '$route'() {
       this.open = false
-    }
+    },
+    isStaff() { this.loadCounts() }
   },
 
   mounted() {
@@ -131,11 +140,16 @@ export default {
   },
 
   methods: {
+    async initialize() {
+      await restoreSession()
+      await this.loadCounts()
+    },
     async loadCounts() {
       try {
-        const [animals, zones, foods, purchases] = await Promise.all([
-          api.getAll('animals'), api.getAll('zones'), api.getAll('foods'), api.getAll('purchases')
+        const [animals, zones, foods] = await Promise.all([
+          api.getAll('animals'), api.getAll('zones'), api.getAll('foods')
         ])
+        const purchases = this.isStaff ? await api.getAll('purchases') : []
         this.counts = {
           animals: animals.length,
           zones: zones.length,
@@ -145,6 +159,12 @@ export default {
       } catch (error) {
         console.error('Could not load navigation counts:', error.message)
       }
+    },
+
+    async signOut() {
+      try { await logout() }
+      catch (error) { console.error('Could not sign out cleanly:', error.message) }
+      await this.$router.push('/')
     },
 
     onEnter(event) {
