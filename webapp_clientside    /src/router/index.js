@@ -6,6 +6,7 @@ import Zones from '../views/ZoneList.vue'
 import Foods from '../views/FoodList.vue'
 import Purchases from '../views/PurchaseList.vue'
 import Tickets from '../views/TicketsPage.vue'
+import ZooMap from '../views/ZooMapPage.vue'
 import EntityShow from '../views/EntityShow.vue'
 import EntityForm from '../views/EntityForm.vue'
 
@@ -30,6 +31,7 @@ const routes = [
   ...crud('foods', 'Foods', Foods),
   ...crud('purchases', 'Purchases', Purchases),
   { path: '/tickets', name: 'Tickets', component: Tickets },
+  { path: '/map', name: 'ZooMap', component: ZooMap },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 

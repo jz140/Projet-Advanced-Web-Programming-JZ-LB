@@ -1,5 +1,5 @@
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'map-mode': isMapPage, 'map-header-visible': isMapPage && mapHeaderVisible }">
     <NavBar />
     <main class="app-main">
       <router-view />
@@ -14,7 +14,67 @@ import SiteFooter from './components/SiteFooter.vue'
 
 export default {
   name: 'App',
-  components: { NavBar, SiteFooter }
+  components: { NavBar, SiteFooter },
+
+  data() {
+    return {
+      mapHeaderVisible: false,
+      lastScrollTop: 0
+    }
+  },
+
+  computed: {
+    isMapPage() {
+      return this.$route.path === '/map'
+    }
+  },
+
+  mounted() {
+    this.lastScrollTop = this.isMapPage ? 0 : window.scrollY
+    window.addEventListener('scroll', this.handleWindowScroll, { passive: true })
+    document.addEventListener('pointermove', this.handleMapPointerMove, { passive: true })
+
+    if (this.isMapPage) window.scrollTo(0, 0)
+  },
+
+  beforeUnmount() {
+    window.removeEventListener('scroll', this.handleWindowScroll)
+    document.removeEventListener('pointermove', this.handleMapPointerMove)
+  },
+
+  watch: {
+    '$route.path'() {
+      this.mapHeaderVisible = false
+      this.lastScrollTop = 0
+      window.scrollTo(0, 0)
+    }
+  },
+
+  methods: {
+    handleWindowScroll() {
+      const currentScrollTop = window.scrollY || document.documentElement.scrollTop || 0
+      const scrollDifference = currentScrollTop - this.lastScrollTop
+
+      if (this.isMapPage && Math.abs(scrollDifference) > 3) {
+        this.mapHeaderVisible = scrollDifference < 0
+      } else if (!this.isMapPage) {
+        this.mapHeaderVisible = false
+      }
+
+      this.lastScrollTop = currentScrollTop
+    },
+
+    handleMapPointerMove(event) {
+      if (!this.isMapPage) return
+
+      const target = event.target instanceof Element ? event.target : null
+      const overNavigation = Boolean(target && target.closest('.topbar'))
+      const shouldShowHeader = event.clientY <= 40 || overNavigation
+      if (this.mapHeaderVisible !== shouldShowHeader) {
+        this.mapHeaderVisible = shouldShowHeader
+      }
+    }
+  }
 }
 </script>
 
@@ -123,6 +183,31 @@ img {
 .btn-light:hover { background: #fff; color: var(--forest); }
 
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.app-shell.map-mode .topbar {
+  position: fixed;
+  z-index: 1100;
+  top: 0;
+  right: 0;
+  left: 0;
+  transform: translateY(-110%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.32s ease, opacity 0.24s ease, visibility 0s linear 0.32s;
+}
+
+.app-shell.map-mode.map-header-visible .topbar {
+  transform: translateY(0);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+.app-shell.map-mode .footer {
+  margin-top: 0;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

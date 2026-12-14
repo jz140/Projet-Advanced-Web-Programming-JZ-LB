@@ -92,7 +92,7 @@
       </div>
     </section>
 
-    <!-- ========== RECORDS (calculés avec ANIMAL.json) ========== -->
+    <!-- ========== RECORDS (calculés avec les données de l'API) ========== -->
     <section class="section records-section">
       <div class="container">
         <div class="section-head">

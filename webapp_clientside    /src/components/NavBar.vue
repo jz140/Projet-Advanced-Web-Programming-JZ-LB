@@ -5,6 +5,7 @@
 
       <nav class="links" aria-label="Main navigation">
         <router-link to="/" class="nav-link">Home</router-link>
+        <router-link to="/map" class="nav-link map-nav-link">Zoo Map <span aria-hidden="true">✦</span></router-link>
 
         <!-- Menu déroulant "Data" : s'ouvre au survol, un clic sur un choix change de page -->
         <div
@@ -240,6 +241,12 @@ export default {
 .nav-link.active {
   background: var(--mint);
   color: var(--forest);
+}
+
+.map-nav-link span {
+  margin-left: 2px;
+  color: var(--orange);
+  font-size: 0.75em;
 }
 
 .chevron {

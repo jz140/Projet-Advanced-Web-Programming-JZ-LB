@@ -167,7 +167,7 @@ export default {
           </div>
         </section>
 
-        <!-- Historique : vient de TICKET.json -->
+        <!-- Historique : chargé depuis l'API -->
         <section class="block">
           <h2>Recent purchases</h2>
           <p v-if="loadingHistory || bookingError" class="hint">{{ bookingError || 'Loading purchases…' }}</p>
