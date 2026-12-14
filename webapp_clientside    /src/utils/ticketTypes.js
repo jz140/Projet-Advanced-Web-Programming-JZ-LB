@@ -23,7 +23,7 @@ const details = {
 
 // Fix repeated words in older ticket records (for example, "Adult Pass Pass").
 export function cleanType(type) {
-  return type.replace(/\b(\w+)( \1)+\b/g, '$1')
+  return (typeof type === 'string' ? type : '').replace(/\b(\w+)( \1)+\b/g, '$1')
 }
 
 // Get each ticket's current unit price from the latest purchase returned by the API.

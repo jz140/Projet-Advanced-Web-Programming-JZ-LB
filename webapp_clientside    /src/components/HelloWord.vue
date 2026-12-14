@@ -198,7 +198,7 @@ export default {
     return {
       animals: [],
       zones: [],
-      purchases: [],
+      ticketCatalog: [],
       loading: true,
       loadError: '',
       showKeeper: false,
@@ -212,7 +212,7 @@ export default {
     minPrice() {
       return this.tickets.length ? Math.min(...this.tickets.map(t => t.price)) : 0
     },
-    tickets() { return getTicketTypes(this.purchases) },
+    tickets() { return getTicketTypes(this.ticketCatalog) },
 
     // Aquarium, Savannah, Arctic : les 3 zones mises en avant sur l'accueil
     featuredZones() {
@@ -244,8 +244,8 @@ export default {
 
     async loadData() {
       try {
-        [this.animals, this.zones, this.purchases] = await Promise.all([
-          api.getAll('animals'), api.getAll('zones'), api.getAll('purchases')
+        [this.animals, this.zones, this.ticketCatalog] = await Promise.all([
+          api.getAll('animals'), api.getAll('zones'), api.getTicketPrices()
         ])
       } catch (error) {
         this.loadError = error.message

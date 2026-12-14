@@ -6,6 +6,33 @@ async function getAll() {
   return purchases
 }
 
+async function getAllByUserId(idUser) {
+  const [purchases] = await db.execute(
+    'SELECT * FROM `TICKET` WHERE `id_user` = ? ORDER BY `payement_date` DESC, `id_ticket` DESC',
+    [idUser]
+  )
+  return purchases
+}
+
+async function getTicketPrices() {
+  const [prices] = await db.execute(
+    `SELECT ticket_type, total_amount, quantity_ticket, payement_date
+     FROM TICKET AS current_ticket
+     WHERE quantity_ticket > 0
+       AND ticket_type IN ('Child Pass', 'Adult Pass', 'Family Pass')
+       AND id_ticket = (
+         SELECT candidate.id_ticket
+         FROM TICKET AS candidate
+         WHERE candidate.ticket_type = current_ticket.ticket_type
+           AND candidate.quantity_ticket > 0
+         ORDER BY candidate.payement_date DESC, candidate.id_ticket DESC
+         LIMIT 1
+       )
+     ORDER BY ticket_type`
+  )
+  return prices
+}
+
 async function getById(id) {
   const [purchases] = await db.execute('SELECT * FROM `TICKET` WHERE `id_ticket` = ?', [id])
   return purchases[0] || null
@@ -66,23 +93,24 @@ async function remove(id) {
   return result.affectedRows > 0
 }
 
-async function createBooking(date, lines) {
+async function createBooking(idUser, date, lines) {
   const connection = await db.getConnection()
 
   try {
     await connection.beginTransaction()
 
     const [visitors] = await connection.execute(
-      'SELECT `id_user` FROM `USER` WHERE `function_user` = ? ORDER BY `id_user` LIMIT 1',
-      ['Visitor']
+      'SELECT `id_user` FROM `USER` WHERE `id_user` = ? AND `function_user` = ?',
+      [idUser, 'Visitor']
     )
     if (!visitors.length) {
-      const error = new Error('Add a visitor account before accepting bookings.')
-      error.status = 400
+      const error = new Error('A visitor account is required to book tickets.')
+      error.status = 403
       throw error
     }
 
     const ticketIds = []
+    const bookedLines = []
     const allowedTypes = ['Child Pass', 'Adult Pass', 'Family Pass']
 
     for (const line of lines) {
@@ -110,18 +138,27 @@ async function createBooking(date, lines) {
       const total = quantity * Number(prices[0].unit_price)
       const [result] = await connection.execute(
         `INSERT INTO TICKET
-          (payement_date, visit_date, quantity_ticket, total_amount,
+          (payement_date, visit_date, booking_reference, quantity_ticket, total_amount,
            payement_method, ticket_type, id_user)
-         VALUES (NOW(), ?, ?, ?, ?, ?, ?)`,
+         VALUES (NOW(), ?, NULL, ?, ?, ?, ?, ?)`,
         [date, quantity, total, 'Online', line.ticket_type, visitors[0].id_user]
       )
       ticketIds.push(result.insertId)
+      bookedLines.push({ ticket_type: line.ticket_type, quantity_ticket: quantity, total_amount: total })
     }
 
+    const reference = 'HZ-' + String(ticketIds[0]).padStart(6, '0')
+    await connection.execute(
+      `UPDATE TICKET SET booking_reference = ? WHERE id_ticket IN (${ticketIds.map(() => '?').join(', ')})`,
+      [reference, ...ticketIds]
+    )
     await connection.commit()
     return {
-      reference: 'HZ-' + String(ticketIds[0]).padStart(6, '0'),
-      ticketIds
+      reference,
+      ticketIds,
+      visit_date: date,
+      lines: bookedLines,
+      total_amount: bookedLines.reduce((sum, line) => sum + line.total_amount, 0)
     }
   } catch (error) {
     await connection.rollback()
@@ -131,4 +168,4 @@ async function createBooking(date, lines) {
   }
 }
 
-module.exports = { getAll, getById, add, update, remove, createBooking }
+module.exports = { getAll, getAllByUserId, getTicketPrices, getById, add, update, remove, createBooking }

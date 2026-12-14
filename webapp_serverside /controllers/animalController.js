@@ -76,4 +76,12 @@ async function listEats(req, res, next) {
   }
 }
 
-module.exports = { list, getOne, create, update, remove, listEats }
+async function statistics(req, res, next) {
+  try {
+    res.json(await animalRepository.getStatistics())
+  } catch (error) {
+    next(error)
+  }
+}
+
+module.exports = { list, getOne, create, update, remove, listEats, statistics }

@@ -348,9 +348,9 @@
                 <div class="scene-stat"><small>RESIDENTS</small><strong>{{ selectedAnimals.length }}</strong></div>
                 <div class="scene-stat"><small>FOODS</small><strong>{{ selectedFoods.length }}</strong></div>
                 <div class="scene-stat"><small>FOOD STOCK VALUE</small><strong>{{ money(selectedFoodValue) }}</strong></div>
-                <div class="scene-stat"><small>PARK TICKET REVENUE</small><strong>{{ money(ticketRevenue) }}</strong></div>
+                <div v-if="isStaff" class="scene-stat"><small>PARK TICKET REVENUE</small><strong>{{ money(ticketRevenue) }}</strong></div>
               </div>
-              <p class="scene-finance-note">Food value uses current price × stock. Ticket revenue is for the whole zoo.</p>
+              <p class="scene-finance-note">Food value uses current price × stock<span v-if="isStaff">. Ticket revenue is for the whole zoo</span>.</p>
 
               <section class="scene-panel-section">
                 <div class="scene-section-heading"><span>01 / THE RESIDENTS</span><b>{{ selectedAnimals.length }}</b></div>
@@ -418,6 +418,7 @@ import { api } from '@/services/api'
 import { getAnimalImage } from '@/utils/animalImage'
 import { foodImage, zoneImage } from '@/utils/entityImage'
 import { money } from '@/utils/entities'
+import { authState } from '@/services/auth'
 
 const fixedZones = [
   { id: 1, name: 'Aquarium', theme: 'MARINE LIFE', scene: 'ocean', place: 'Sector A', height: '8.00', x: 16, y: 18, accent: '#73d2d3', description: 'Slip beneath the waves and meet the brilliant residents of our cool blue world.' },
@@ -454,6 +455,9 @@ export default {
   },
 
   computed: {
+    isStaff() {
+      return Boolean(authState.user && authState.user.function_user !== 'Visitor')
+    },
     selectedZone() {
       return this.fixedZones.find(zone => zone.id === this.selectedZoneId) || null
     },
@@ -528,11 +532,12 @@ export default {
     async loadData() {
       this.loadError = ''
       try {
+        const purchaseRequest = this.isStaff ? api.getAll('purchases') : Promise.resolve([])
         const [animals, foods, eats, purchases] = await Promise.all([
           api.getAll('animals'),
           api.getAll('foods'),
           api.getAll('eats'),
-          api.getAll('purchases')
+          purchaseRequest
         ])
         this.animals = animals
         this.foods = foods
