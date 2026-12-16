@@ -67,16 +67,16 @@ function requireAuth(req, res, next) {
   next()
 }
 
-function requireStaff(req, res, next) {
+function requireEmployee(req, res, next) {
   if (!req.user) return res.status(401).json({ error: 'Please sign in to continue.' })
-  if (req.user.function_user === 'Visitor') return res.status(403).json({ error: 'This page is for zoo staff.' })
+  if (req.user.function_user !== 'Employee') return res.status(403).json({ error: 'This action is for employee accounts.' })
   next()
 }
 
-function requireVisitor(req, res, next) {
-  if (!req.user) return res.status(401).json({ error: 'Please sign in to book tickets.' })
-  if (req.user.function_user !== 'Visitor') return res.status(403).json({ error: 'Only visitor accounts can book tickets.' })
+function requireClient(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: 'Please sign in to continue.' })
+  if (req.user.function_user !== 'Client') return res.status(403).json({ error: 'Only client accounts can buy tickets.' })
   next()
 }
 
-module.exports = { attachUser, clearSession, issueSession, requireAuth, requireStaff, requireVisitor }
+module.exports = { attachUser, clearSession, issueSession, requireAuth, requireEmployee, requireClient }

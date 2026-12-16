@@ -13,13 +13,14 @@ async function register(req, res, next) {
   const name = typeof req.body?.name_user === 'string' ? req.body.name_user.trim() : ''
   const email = normalizedEmail(req.body?.email_user)
   const password = typeof req.body?.password_user === 'string' ? req.body.password_user : ''
+  const functionUser = req.body?.function_user
 
-  if (!name || name.length > 100 || !validEmail(email) || password.length < 8 || password.length > 128) {
-    return res.status(400).json({ error: 'Enter a name, a valid email address, and a password between 8 and 128 characters.' })
+  if (!name || name.length > 100 || !validEmail(email) || password.length < 8 || password.length > 128 || !['Client', 'Employee'].includes(functionUser)) {
+    return res.status(400).json({ error: 'Enter a name, a valid email address, a password between 8 and 128 characters, and choose Client or Employee.' })
   }
 
   try {
-    const user = await userRepository.createVisitor({ name, email, password })
+    const user = await userRepository.createAccount({ name, email, password, functionUser })
     issueSession(res, user)
     res.status(201).json({ user })
   } catch (error) {

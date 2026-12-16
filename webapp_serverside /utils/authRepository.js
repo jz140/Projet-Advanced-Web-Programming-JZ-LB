@@ -40,10 +40,17 @@ function publicUser(row) {
   if (!row) return null
   return {
     id_user: row.id_user,
-    function_user: row.function_user,
+    function_user: normalizeFunction(row.function_user),
     name_user: row.name_user,
     email_user: row.email_user
   }
+}
+
+function normalizeFunction(value) {
+  const role = String(value || '').trim().toLowerCase()
+  if (role === 'client' || role === 'visitor') return 'Client'
+  if (['employee', 'veterinarian', 'keeper', 'biologist', 'zoo manager', 'cleaner', 'security officer', 'nutritionist', 'guide', 'maintenance worker'].includes(role)) return 'Employee'
+  return 'Client'
 }
 
 async function getByEmail(email) {
@@ -59,14 +66,14 @@ async function getPublicById(id) {
     'SELECT id_user, function_user, name_user, email_user FROM `USER` WHERE id_user = ? LIMIT 1',
     [id]
   )
-  return rows[0] || null
+  return publicUser(rows[0] || null)
 }
 
-async function createVisitor({ name, email, password }) {
+async function createAccount({ name, email, password, functionUser }) {
   const passwordHash = await hashPassword(password)
   const [result] = await db.execute(
     'INSERT INTO `USER` (function_user, name_user, email_user, password_user) VALUES (?, ?, ?, ?)',
-    ['Visitor', name, email, passwordHash]
+    [functionUser, name, email, passwordHash]
   )
   return getPublicById(result.insertId)
 }
@@ -76,4 +83,4 @@ async function updatePasswordHash(id, password) {
   await db.execute('UPDATE `USER` SET password_user = ? WHERE id_user = ?', [passwordHash, id])
 }
 
-module.exports = { createVisitor, getByEmail, getPublicById, publicUser, updatePasswordHash, verifyPassword }
+module.exports = { createAccount, getByEmail, getPublicById, publicUser, updatePasswordHash, verifyPassword }

@@ -1,5 +1,5 @@
 <template>
-  <div class="account-page">
+  <div v-if="authState.user" class="account-page">
     <PageHeader title="My account" :lead="'Welcome, ' + authState.user.name_user + '.'" />
 
     <main class="container account-content">
@@ -7,9 +7,10 @@
         <h2>Account details</h2>
         <p><strong>Name:</strong> {{ authState.user.name_user }}</p>
         <p><strong>Email:</strong> {{ authState.user.email_user }}</p>
+        <p><strong>Account type:</strong> {{ authState.user.function_user }}</p>
       </section>
 
-      <section class="account-card">
+      <section v-if="isClient" id="purchase-history" class="account-card">
         <div class="section-heading">
           <h2>Purchase history</h2>
           <router-link to="/tickets" class="btn btn-orange btn-sm">Book tickets</router-link>
@@ -39,6 +40,11 @@
       </section>
     </main>
   </div>
+  <div v-else class="account-page">
+    <main class="container account-content">
+      <p class="muted">Loading your account…</p>
+    </main>
+  </div>
 </template>
 
 <script>
@@ -52,6 +58,9 @@ export default {
   components: { PageHeader },
   data() { return { authState, purchases: [], loading: true, error: '' } },
   computed: {
+    isClient() {
+      return Boolean(this.authState.user && this.authState.user.function_user === 'Client')
+    },
     orders() {
       const grouped = new Map()
       for (const purchase of this.purchases) {
@@ -74,7 +83,10 @@ export default {
       return [...grouped.values()].sort((a, b) => String(b.payement_date).localeCompare(String(a.payement_date)))
     }
   },
-  created() { this.loadPurchases() },
+  created() {
+    if (this.isClient) this.loadPurchases()
+    else this.loading = false
+  },
   methods: {
     cleanType,
     money(value) { return Number(value || 0).toFixed(2) },

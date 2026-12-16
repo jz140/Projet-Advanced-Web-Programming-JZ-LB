@@ -13,6 +13,17 @@ const port = Number(process.env.PORT || 3000)
 // Middleware: accept Vue requests and parse JSON request bodies.
 const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:8080,http://127.0.0.1:8080')
   .split(',').map(origin => origin.trim()).filter(Boolean)
+
+function isPrivateIPv4(hostname) {
+  const parts = hostname.split('.')
+  if (parts.length !== 4 || parts.some(part => !/^\d+$/.test(part))) return false
+  const [first, second, third, fourth] = parts.map(Number)
+  if ([first, second, third, fourth].some(part => part > 255)) return false
+  return first === 10 ||
+    (first === 172 && second >= 16 && second <= 31) ||
+    (first === 192 && second === 168)
+}
+
 app.use(cors({
   origin(origin, callback) {
     let localDevelopmentOrigin = false
@@ -20,7 +31,8 @@ app.use(cors({
       try {
         const parsedOrigin = new URL(origin)
         localDevelopmentOrigin = parsedOrigin.protocol === 'http:' &&
-          ['localhost', '127.0.0.1'].includes(parsedOrigin.hostname)
+          (['localhost', '127.0.0.1', '[::1]'].includes(parsedOrigin.hostname) ||
+            isPrivateIPv4(parsedOrigin.hostname))
       } catch (error) {
         localDevelopmentOrigin = false
       }

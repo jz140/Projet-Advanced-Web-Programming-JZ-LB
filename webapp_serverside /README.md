@@ -10,15 +10,15 @@ The Express API connects to MySQL and returns JSON to the Vue client. Database s
 | `routes/apiRoutes.js` | Maps API paths and methods to controller functions. |
 | `controllers/animalController.js` | Animal endpoints and zone validation. |
 | `controllers/zoneController.js` | Zone endpoints. |
-| `controllers/foodController.js` | Food endpoints and the public user list. |
+| `controllers/foodController.js` | Food endpoints and the employee user list. |
 | `controllers/purchaseController.js` | Purchase endpoints and ticket bookings. |
-| `controllers/authController.js` | Visitor registration, sign-in, sign-out, and current session. |
+| `controllers/authController.js` | Client/employee registration, sign-in, sign-out, and current session. |
 | `utils/animalRepository.js` | SQL queries and database operations for animals and animal-food links. |
 | `utils/zoneRepository.js` | SQL queries and database operations for zones. |
 | `utils/foodRepository.js` | SQL queries and database operations for foods and public user data. |
 | `utils/purchaseRepository.js` | SQL queries, ticket bookings, and purchase operations. |
 | `utils/authRepository.js` | User lookup, visitor account creation, and password hashing. |
-| `middlewares/auth.js` | Signed session cookies and visitor/staff access checks. |
+| `middlewares/auth.js` | Signed session cookies and employee/client access checks. |
 | `utils/healthRepository.js` | MySQL connection check. |
 | `db.js` | Creates the MySQL connection pool. |
 
@@ -32,14 +32,14 @@ Each controller calls its matching repository for operations such as `getAll`, `
 
 The server listens on `http://localhost:3000`. `GET /api/health` checks the MySQL connection.
 
-## Visitor accounts and ticket bookings
+## Accounts and ticket bookings
 
-Visitors can create an account, sign in, sign out, book tickets, and view only their own purchase history. New visitor passwords are stored as salted scrypt hashes. Legacy seeded plain-text passwords are upgraded to a hash after a successful sign-in. Sessions use an HttpOnly, SameSite=Lax cookie.
+During registration, users choose a `Client` or `Employee` account. Employees can create, edit, and delete zoo data, but cannot book tickets. Clients can browse animals, zones, and food, and book tickets, but cannot modify zoo data. Guests can browse public pages but cannot use CRUD operations or complete a booking. New passwords are stored as salted scrypt hashes. Legacy seeded plain-text passwords are upgraded to a hash after a successful sign-in. Sessions use an HttpOnly, SameSite=Lax cookie.
 
 The checkout records an in-app purchase confirmation in MySQL. This project has no external card-payment processor or email provider configured, so it does not charge a card or send email receipts.
 
 ## Routes
 
-Authentication endpoints: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/me`. Visitors can load prices from `GET /api/ticket-prices`, book through `POST /api/bookings`, and view their own orders through `GET /api/account/purchases`. `GET /api/animal-statistics` returns zoo-wide animal, zone, and species measurements for the statistics page.
+Authentication endpoints: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/me`. Ticket prices are available from `GET /api/ticket-prices`; booking through `POST /api/bookings` and purchase history through `GET /api/account/purchases` require a client account. `GET /api/animal-statistics` returns zoo-wide animal, zone, and species measurements for the statistics page.
 
-Animal, zone, food, and purchase lists/details are readable through the API. Create, update, and delete operations require a signed-in staff account. `GET /api/users` is staff-only; `GET /api/eats` remains available for animal diet display.
+Animal, zone, and food data can be read without signing in; create, update, and delete operations require an employee account. `GET /api/account/purchases` returns only the signed-in client's own orders. `GET /api/users` requires an employee account; `GET /api/eats` remains available for animal diet display.

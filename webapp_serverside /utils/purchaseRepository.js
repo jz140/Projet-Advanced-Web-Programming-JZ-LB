@@ -99,13 +99,13 @@ async function createBooking(idUser, date, lines) {
   try {
     await connection.beginTransaction()
 
-    const [visitors] = await connection.execute(
-      'SELECT `id_user` FROM `USER` WHERE `id_user` = ? AND `function_user` = ?',
-      [idUser, 'Visitor']
+    const [accounts] = await connection.execute(
+      'SELECT `id_user` FROM `USER` WHERE `id_user` = ? AND `function_user` IN (?, ?)',
+      [idUser, 'Client', 'Visitor']
     )
-    if (!visitors.length) {
-      const error = new Error('A visitor account is required to book tickets.')
-      error.status = 403
+    if (!accounts.length) {
+      const error = new Error('A signed-in account is required to book tickets.')
+      error.status = 401
       throw error
     }
 
@@ -141,7 +141,7 @@ async function createBooking(idUser, date, lines) {
           (payement_date, visit_date, booking_reference, quantity_ticket, total_amount,
            payement_method, ticket_type, id_user)
          VALUES (NOW(), ?, NULL, ?, ?, ?, ?, ?)`,
-        [date, quantity, total, 'Online', line.ticket_type, visitors[0].id_user]
+        [date, quantity, total, 'Online', line.ticket_type, accounts[0].id_user]
       )
       ticketIds.push(result.insertId)
       bookedLines.push({ ticket_type: line.ticket_type, quantity_ticket: quantity, total_amount: total })
