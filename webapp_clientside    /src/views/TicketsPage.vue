@@ -124,7 +124,7 @@ export default {
     },
 
     async loadHistory() {
-      if (!authState.user) {
+      if (!authState.user || authState.user.function_user !== 'Client') {
         this.purchases = []
         this.loadingHistory = false
         return

@@ -3,6 +3,7 @@ import { api } from '@/services/api'
 import { getAnimalImage } from '@/utils/animalImage'
 import PageHeader from '@/components/PageHeader.vue'
 import ActionButtons from '@/components/ActionButtons.vue'
+import { authState } from '@/services/auth'
 
 export default {
   name: 'AnimalList',
@@ -12,6 +13,7 @@ export default {
   data() {
     return {
       animals: [],          // vient maintenant de la base de données (via le serveur)
+      authState,
       loading: true,
       error: '',
       zones: [],
@@ -24,6 +26,9 @@ export default {
   },
 
   computed: {
+    isEmployee() {
+      return Boolean(this.authState.user && this.authState.user.function_user === 'Employee')
+    },
     // La zone choisie est stockée dans l'URL (/animals?zone=2),
     // ce qui permet d'arriver ici depuis la page des zones déjà filtré.
     selectedZone: {
@@ -125,7 +130,7 @@ export default {
         </button>
 
         <!-- ADD : ouvre le formulaire vide -->
-        <router-link to="/animals/new" class="btn btn-orange add-btn">+ New animal</router-link>
+        <router-link v-if="isEmployee" to="/animals/new" class="btn btn-orange add-btn">+ New animal</router-link>
       </div>
     </PageHeader>
 

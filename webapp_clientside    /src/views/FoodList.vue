@@ -3,7 +3,7 @@
     <PageHeader title="HappyZoo Food" :lead="foods.length + ' products in the kitchen stock.'">
       <div class="toolbar">
         <input v-model="search" type="search" class="field" placeholder="Search a food..." aria-label="Search a food">
-        <router-link to="/foods/new" class="btn btn-orange">+ New food</router-link>
+        <router-link v-if="isEmployee" to="/foods/new" class="btn btn-orange">+ New food</router-link>
       </div>
     </PageHeader>
 
@@ -57,13 +57,15 @@ import { api } from '@/services/api'
 import { foodImage } from '@/utils/entityImage'
 import PageHeader from '@/components/PageHeader.vue'
 import ActionButtons from '@/components/ActionButtons.vue'
+import { authState } from '@/services/auth'
 
 export default {
   name: 'FoodList',
   components: { PageHeader, ActionButtons },
-  data() { return { foods: [], eats: [], search: '', loading: true, error: '' } },
+  data() { return { foods: [], eats: [], search: '', loading: true, error: '', authState } },
   created() { this.loadData() },
   computed: {
+    isEmployee() { return Boolean(this.authState.user && this.authState.user.function_user === 'Employee') },
     maxStock() { return Math.max(1, ...this.foods.map(f => Number(f.quantity_food) || 0)) },
     filtered() {
       const text = this.search.trim().toLowerCase()

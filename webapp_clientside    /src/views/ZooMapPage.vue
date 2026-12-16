@@ -348,9 +348,8 @@
                 <div class="scene-stat"><small>RESIDENTS</small><strong>{{ selectedAnimals.length }}</strong></div>
                 <div class="scene-stat"><small>FOODS</small><strong>{{ selectedFoods.length }}</strong></div>
                 <div class="scene-stat"><small>FOOD STOCK VALUE</small><strong>{{ money(selectedFoodValue) }}</strong></div>
-                <div v-if="isStaff" class="scene-stat"><small>PARK TICKET REVENUE</small><strong>{{ money(ticketRevenue) }}</strong></div>
               </div>
-              <p class="scene-finance-note">Food value uses current price × stock<span v-if="isStaff">. Ticket revenue is for the whole zoo</span>.</p>
+              <p class="scene-finance-note">Food value uses current price × stock.</p>
 
               <section class="scene-panel-section">
                 <div class="scene-section-heading"><span>01 / THE RESIDENTS</span><b>{{ selectedAnimals.length }}</b></div>
@@ -418,7 +417,6 @@ import { api } from '@/services/api'
 import { getAnimalImage } from '@/utils/animalImage'
 import { foodImage, zoneImage } from '@/utils/entityImage'
 import { money } from '@/utils/entities'
-import { authState } from '@/services/auth'
 
 const fixedZones = [
   { id: 1, name: 'Aquarium', theme: 'MARINE LIFE', scene: 'ocean', place: 'Sector A', height: '8.00', x: 16, y: 18, accent: '#73d2d3', description: 'Slip beneath the waves and meet the brilliant residents of our cool blue world.' },
@@ -444,7 +442,6 @@ export default {
       animals: [],
       foods: [],
       eats: [],
-      purchases: [],
       selectedZoneId: null,
       tourActive: false,
       tourTimer: null,
@@ -455,9 +452,6 @@ export default {
   },
 
   computed: {
-    isStaff() {
-      return Boolean(authState.user && authState.user.function_user !== 'Visitor')
-    },
     selectedZone() {
       return this.fixedZones.find(zone => zone.id === this.selectedZoneId) || null
     },
@@ -477,9 +471,6 @@ export default {
       return this.selectedFoods.reduce((total, food) => {
         return total + Number(food.price_food || 0) * Number(food.quantity_food || 0)
       }, 0)
-    },
-    ticketRevenue() {
-      return this.purchases.reduce((total, purchase) => total + Number(purchase.total_amount || 0), 0)
     },
     scenePhotoStyle() {
       const image = this.selectedZone && zoneImage(this.selectedZone.name)
@@ -532,17 +523,14 @@ export default {
     async loadData() {
       this.loadError = ''
       try {
-        const purchaseRequest = this.isStaff ? api.getAll('purchases') : Promise.resolve([])
-        const [animals, foods, eats, purchases] = await Promise.all([
+        const [animals, foods, eats] = await Promise.all([
           api.getAll('animals'),
           api.getAll('foods'),
-          api.getAll('eats'),
-          purchaseRequest
+          api.getAll('eats')
         ])
         this.animals = animals
         this.foods = foods
         this.eats = eats
-        this.purchases = purchases
       } catch (error) {
         this.loadError = 'The live park data could not load. Check that the API and database are running.'
       } finally {

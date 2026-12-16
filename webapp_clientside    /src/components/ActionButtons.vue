@@ -1,25 +1,28 @@
 <template>
   <div class="row-actions">
     <router-link v-if="!hideShow" :to="base + '/' + id" class="act act-show">Show</router-link>
-    <router-link :to="base + '/' + id + '/edit'" class="act act-edit">Edit</router-link>
-    <button type="button" class="act act-delete" :disabled="busy" @click="onDelete">{{ busy ? 'Deleting…' : 'Delete' }}</button>
-    <p v-if="error" class="action-error" role="alert">{{ error }}</p>
-    <ConfirmationDialog
-      :open="confirmOpen"
-      :title="'Delete this ' + itemLabel + '?'"
-      message="This action cannot be undone. Are you sure you want to continue?"
-      confirm-text="Delete"
-      busy-text="Deleting…"
-      :busy="busy"
-      danger
-      @confirm="deleteItem"
-      @cancel="confirmOpen = false"
-    />
+    <template v-if="isEmployee">
+      <router-link :to="base + '/' + id + '/edit'" class="act act-edit">Edit</router-link>
+      <button type="button" class="act act-delete" :disabled="busy" @click="onDelete">{{ busy ? 'Deleting…' : 'Delete' }}</button>
+      <p v-if="error" class="action-error" role="alert">{{ error }}</p>
+      <ConfirmationDialog
+        :open="confirmOpen"
+        :title="'Delete this ' + itemLabel + '?'"
+        message="This action cannot be undone. Are you sure you want to continue?"
+        confirm-text="Delete"
+        busy-text="Deleting…"
+        :busy="busy"
+        danger
+        @confirm="deleteItem"
+        @cancel="confirmOpen = false"
+      />
+    </template>
   </div>
 </template>
 
 <script>
 import { api } from '@/services/api'
+import { authState } from '@/services/auth'
 import ConfirmationDialog from '@/components/ConfirmationDialog.vue'
 export default {
   name: 'ActionButtons',
@@ -30,8 +33,11 @@ export default {
     hideShow: { type: Boolean, default: false }
   },
   emits: ['deleted'],
-  data() { return { busy: false, error: '', confirmOpen: false } },
+  data() { return { authState, busy: false, error: '', confirmOpen: false } },
   computed: {
+    isEmployee() {
+      return Boolean(this.authState.user && this.authState.user.function_user === 'Employee')
+    },
     itemLabel() {
       return { '/animals': 'animal', '/zones': 'zone', '/foods': 'food item', '/purchases': 'purchase' }[this.base] || 'record'
     }

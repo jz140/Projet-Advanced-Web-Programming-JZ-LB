@@ -4,6 +4,7 @@ import { zoneBackground } from '@/utils/zoneStyle'
 import { zoneImage } from '@/utils/entityImage'
 import PageHeader from '@/components/PageHeader.vue'
 import ActionButtons from '@/components/ActionButtons.vue'
+import { authState } from '@/services/auth'
 
 export default {
   name: 'ZoneList',
@@ -14,12 +15,19 @@ export default {
     return {
       zones: [],
       animals: [],
+      authState,
       loading: true,
       error: ''
     }
   },
 
   created() { this.loadData() },
+
+  computed: {
+    isEmployee() {
+      return Boolean(this.authState.user && this.authState.user.function_user === 'Employee')
+    }
+  },
 
   methods: {
     zoneBackground,
@@ -58,7 +66,7 @@ export default {
       :lead="zones.length + ' habitats to explore, each home to its own animals.'"
     >
       <!-- ADD : ouvre le formulaire vide -->
-      <router-link to="/zones/new" class="btn btn-orange">+ New zone</router-link>
+      <router-link v-if="isEmployee" to="/zones/new" class="btn btn-orange">+ New zone</router-link>
     </PageHeader>
 
     <div class="container content">
